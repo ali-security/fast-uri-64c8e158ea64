@@ -300,7 +300,7 @@ test('parse does not reject percent-encoded or single-separator introducer looka
 })
 
 test('equal does not decode a percent-encoded scheme into a different URI', (t) => {
-  // equal() decodes the whole input before comparing, so a percent-encoded
+  // equal() decodes a percent-encoded scheme before comparing, so the
   // scheme must not turn into an authority ("%2f%2f" -> "//") or a CRLF
   // header break ("%0d%0a") that then compares equal to a different URI.
   t.equal(
@@ -319,12 +319,15 @@ test('equal does not decode a percent-encoded scheme into a different URI', (t) 
     'encoded CRLF scheme is not equal to a raw CRLF scheme'
   )
 
-  // "x%0d%0a%3Ay" has no scheme as written, but gains a CRLF scheme once
-  // equal() decodes it: the comparison fails closed instead of throwing or
-  // matching.
+  // "x%0d%0a%3Ay" has no scheme as written; equal() keeps its escapes as data
+  // rather than decoding them into a CRLF scheme, so it never compares equal
+  // to the raw CRLF-scheme form, and the comparison fails closed instead of
+  // throwing or matching.
   const crlfAfterDecode = 'x%0d%0a%3Ay'
-  t.doesNotThrow(() => fastURI.equal(crlfAfterDecode, crlfAfterDecode), 'decoded CRLF scheme does not throw')
-  t.equal(fastURI.equal(crlfAfterDecode, crlfAfterDecode), false, 'decoded CRLF scheme is equal to nothing')
+  const rawCrlfScheme = 'x\r\n:y'
+  t.doesNotThrow(() => fastURI.equal(crlfAfterDecode, rawCrlfScheme), 'encoded CRLF does not throw')
+  t.equal(fastURI.equal(crlfAfterDecode, rawCrlfScheme), false, 'encoded CRLF is not decoded into a CRLF scheme')
+  t.equal(fastURI.equal(rawCrlfScheme, crlfAfterDecode), false, 'raw CRLF scheme is equal to nothing')
 
   // A valid percent-encoded scheme still compares by its decoded value.
   t.equal(fastURI.equal('ht%74ps://example.com:443/', 'https://example.com/'), true, 'valid encoded scheme')
