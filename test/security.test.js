@@ -298,3 +298,36 @@ test('parse does not reject percent-encoded or single-separator introducer looka
     t.notOk(fastURI.parse(input).error, JSON.stringify(input))
   })
 })
+
+test('equal does not decode a percent-encoded scheme into a different URI', (t) => {
+  // equal() decodes the whole input before comparing, so a percent-encoded
+  // scheme must not turn into an authority ("%2f%2f" -> "//") or a CRLF
+  // header break ("%0d%0a") that then compares equal to a different URI.
+  t.equal(
+    fastURI.equal('%2f%2fevil.example:/pwn', '//evil.example:/pwn'),
+    false,
+    'encoded "//" scheme is not equal to an authority-bearing URI'
+  )
+  t.equal(
+    fastURI.equal('//evil.example:/pwn', '%2f%2fevil.example:/pwn'),
+    false,
+    'encoded "//" scheme is not equal to an authority-bearing URI (reversed)'
+  )
+  t.equal(
+    fastURI.equal('%0d%0aSet-Cookie:%20sid=attacker:/p', '\r\nSet-Cookie: sid=attacker:/p'),
+    false,
+    'encoded CRLF scheme is not equal to a raw CRLF scheme'
+  )
+
+  // "x%0d%0a%3Ay" has no scheme as written, but gains a CRLF scheme once
+  // equal() decodes it: the comparison fails closed instead of throwing or
+  // matching.
+  const crlfAfterDecode = 'x%0d%0a%3Ay'
+  t.doesNotThrow(() => fastURI.equal(crlfAfterDecode, crlfAfterDecode), 'decoded CRLF scheme does not throw')
+  t.equal(fastURI.equal(crlfAfterDecode, crlfAfterDecode), false, 'decoded CRLF scheme is equal to nothing')
+
+  // A valid percent-encoded scheme still compares by its decoded value.
+  t.equal(fastURI.equal('ht%74ps://example.com:443/', 'https://example.com/'), true, 'valid encoded scheme')
+  t.equal(fastURI.equal('w%73://example.com/chat', 'ws://example.com/chat'), true, 'valid encoded ws scheme')
+  t.end()
+})
